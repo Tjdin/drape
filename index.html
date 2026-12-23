@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Drape</title>
+<meta name="description" content="Point your phone at a room. Drape reads the depth, lays a live mesh over everything, and lets you put things in it.">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drape">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="Drape">
+<meta property="og:description" content="Live depth map, live mesh, and AR items that sit on real surfaces. In the browser.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preload" href="vendor/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/drape.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body>
+
+<main id="start">
+  <canvas id="cloth" aria-label="A blue net falling over a hidden armchair. Tap to drop it over something else." role="img"></canvas>
+  <div class="intro">
+    <h1>Drape</h1>
+    <p>Point your phone at a room. Drape reads the depth, lays a mesh over everything it sees, and lets you put things in it.</p>
+    <div class="go">
+      <button id="open" class="primary" type="button">Open the camera</button>
+      <button id="sample" class="quiet" type="button">Try a sample room</button>
+    </div>
+    <p class="note">Everything runs on your phone and the video never leaves it. The first visit downloads 26 MB.</p>
+  </div>
+</main>
+
+<section id="live" hidden aria-label="Camera view">
+  <canvas id="view"></canvas>
+  <video id="video" playsinline muted aria-hidden="true" tabindex="-1"></video>
+
+  <p id="say" role="status" aria-live="polite" hidden><span></span><progress max="1" value="0" hidden></progress></p>
+  <button id="more" class="round" type="button" aria-label="More options" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+  </button>
+  <pre id="details" hidden></pre>
+
+  <div id="tools" role="toolbar" aria-label="Selected item" hidden>
+    <button data-do="smaller" type="button" aria-label="Smaller"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button data-do="bigger" type="button" aria-label="Bigger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+    <button data-do="turn" type="button" aria-label="Turn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.5 3.5v4h-4"/></svg></button>
+    <button data-do="light" type="button" aria-label="Light on or off" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .8 1.6h5.6c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3Z"/></svg></button>
+    <button data-do="next" type="button" aria-label="Next movement" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9-6.5ZM18.5 5.5v13"/></svg></button>
+    <button data-do="photo" type="button" aria-label="Choose a photo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m5 17 4.5-5 3.5 3.5 2.5-2.5 3.5 4"/></svg></button>
+    <button data-do="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5.5 15.5h-1v-11h11v1"/></svg></button>
+    <button data-do="remove" type="button" aria-label="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/></svg></button>
+  </div>
+
+  <div id="dock">
+    <div id="tray" role="group" aria-label="Things to place"></div>
+    <div class="bar">
+      <div id="views" role="radiogroup" aria-label="View">
+        <button type="button" role="radio" data-view="camera" aria-checked="false">Camera</button>
+        <button type="button" role="radio" data-view="mesh" aria-checked="true">Mesh</button>
+        <button type="button" role="radio" data-view="depth" aria-checked="false">Depth</button>
+        <button type="button" role="radio" data-view="model" aria-checked="false">Model</button>
+      </div>
+      <button id="snap" type="button" aria-label="Take a photo"></button>
+    </div>
+  </div>
+</section>
+
+<dialog id="menu" aria-label="More options">
+  <ul>
+    <li><button type="button" data-menu="mini"><b>See it in miniature</b><span>Stands a small copy of your scan on the table, in Apple's AR viewer.</span></button></li>
+    <li><button type="button" data-menu="mesh"><b>Save the mesh</b><span>The scan and everything in it, as one 3D file (.glb).</span></button></li>
+    <li><button type="button" data-menu="own"><b>Add your own 3D file</b><span>Any .glb model. If it has movements in it, they play.</span></button></li>
+    <li><label><b>Dim the room</b><input id="dim" type="checkbox" role="switch"><span>Turns the real lights down so lamps and fires show.</span></label></li>
+    <li><label><b>Hide items behind real things</b><input id="hide" type="checkbox" role="switch" checked><span>A chair in front covers what's behind it.</span></label></li>
+    <li><label><b>Show details</b><input id="show" type="checkbox" role="switch"><span>Speeds and tracking numbers.</span></label></li>
+    <li><button type="button" data-menu="reset"><b>Start over</b><span>Clears the scan and every item.</span></button></li>
+  </ul>
+  <button type="button" class="primary" data-menu="close">Done</button>
+</dialog>
+
+<dialog id="shot" aria-label="Photo">
+  <img alt="The photo you just took">
+  <div><button type="button" class="primary" data-shot="save">Save photo</button><button type="button" class="quiet" data-shot="close">Discard</button></div>
+</dialog>
+
+<dialog id="trouble" aria-label="Problem">
+  <h2></h2>
+  <p></p>
+  <div><button type="button" class="primary" data-trouble="retry">Try again</button><button type="button" class="quiet" data-trouble="sample">Try a sample room</button></div>
+</dialog>
+
+<input id="pickPhoto" type="file" accept="image/*" hidden>
+<input id="pickModel" type="file" hidden>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
