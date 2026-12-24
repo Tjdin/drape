@@ -43,7 +43,11 @@ async function begin(sample) {
   document.body.classList.add('live', 'waiting');
   $('dock').style.visibility = 'visible';
   if (!stage) {
-    stage = new Stage($('view'));
+    try { stage = new Stage($('view')); } catch (e) {
+      console.warn(e);
+      trouble('No 3D graphics here', 'This browser has WebGL switched off, and Drape needs it to draw. Close other tabs and reload, or open this page in an up-to-date Safari or Chrome.');
+      return;
+    }
     stage.setView(state.view);
     room = new Room();
     room.onmesh = (m) => {
